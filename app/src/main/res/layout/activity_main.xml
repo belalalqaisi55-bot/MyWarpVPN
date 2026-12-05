@@ -13,26 +13,56 @@
         android:layout_marginTop="24dp"
         android:text="MyWarp VPN"
         android:textColor="#FFFFFF"
-        android:textSize="26sp"
+        android:textSize="28sp"
         android:textStyle="bold"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
     <TextView
-        android:id="@+id/tvConfigName"
+        android:id="@+id/tvSubtitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="#1A1D24"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="6dp"
-        android:text="لا يوجد ملف إعدادات محمّل"
+        android:layout_marginTop="4dp"
+        android:text="اتصال مشفّر ومجاني بالكامل"
         android:textColor="#9CA3AF"
-        android:textSize="13sp"
+        android:textSize="14sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/tvTitle" />
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardServer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        app:cardBackgroundColor="#1A1D24"
+        app:cardCornerRadius="14dp"
+        app:strokeColor="#2D333F"
+        app:strokeWidth="1dp"
+        app:layout_constraintTop_toBottomOf="@id/tvSubtitle">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="اختر الخادم:"
+                android:textColor="#9CA3AF"
+                android:textSize="12sp" />
+
+            <Spinner
+                android:id="@+id/spinnerServers"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="4dp"
+                android:backgroundTint="#FF6B00" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnConnect"
@@ -49,7 +79,7 @@
         app:layout_constraintBottom_toTopOf="@id/tvStatus"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvConfigName"
+        app:layout_constraintTop_toBottomOf="@id/cardServer"
         app:layout_constraintVertical_chainStyle="packed" />
 
     <TextView
@@ -57,7 +87,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
-        android:text="غير متصل"
+        android:text="جاهز للاتصال"
         android:textColor="#9CA3AF"
         android:textSize="16sp"
         app:layout_constraintBottom_toTopOf="@id/btnImport"
@@ -69,11 +99,11 @@
         android:id="@+id/btnImport"
         style="@style/Widget.Material3.Button.OutlinedButton"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:layout_marginBottom="24dp"
-        android:text="استيراد ملف إعدادات (.conf)"
+        android:layout_height="54dp"
+        android:layout_marginBottom="16dp"
+        android:text="استيراد ملف خارجي (.conf)"
         android:textColor="#FFFFFF"
-        android:textSize="15sp"
+        android:textSize="14sp"
         app:cornerRadius="14dp"
         app:strokeColor="#374151"
         app:layout_constraintBottom_toBottomOf="parent"
