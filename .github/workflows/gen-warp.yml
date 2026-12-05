@@ -1,0 +1,22 @@
+name: Generate WARP Config
+
+on:
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download wgcf and generate profile
+        run: |
+          wget -qO wgcf https://github.com
+          chmod +x wgcf
+          ./wgcf register --accept-tos
+          ./wgcf generate
+          sed -i 's/https://cloudflareclient.com' wgcf-profile.conf
+
+      - name: Upload WARP Config
+        uses: actions/upload-artifact@v4
+        with:
+          name: WARP-Config
+          path: wgcf-profile.conf
