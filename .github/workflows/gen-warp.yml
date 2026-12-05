@@ -14,7 +14,6 @@ jobs:
           chmod +x wgcf
           ./wgcf register --accept-tos
           ./wgcf generate
-          sed -i 's/https://cloudflareclient.com' wgcf-profile.conf
 
       - name: Upload WARP Config
         uses: actions/upload-artifact@v4
