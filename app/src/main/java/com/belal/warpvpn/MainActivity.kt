@@ -227,7 +227,7 @@ class MainActivity : AppCompatActivity() {
                 put("locale", "en_US")
             }
 
-            val conn = (URL("https://cloudflareclient.com").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("https://api.cloudflareclient.com/v0a2483/reg").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 setRequestProperty("User-Agent", "okhttp/3.12.1")
