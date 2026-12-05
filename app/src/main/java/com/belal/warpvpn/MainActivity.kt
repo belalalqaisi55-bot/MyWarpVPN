@@ -2,16 +2,16 @@ package com.belal.warpvpn
 
 import android.app.Activity
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Bundle
-import android.widget.ArrayAdapter
-import android.widget.Toast
+import android.view.Gravity
+import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import com.belal.warpvpn.databinding.ActivityMainBinding
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
@@ -33,10 +33,13 @@ import java.util.TimeZone
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var binding: ActivityMainBinding
-    private lateinit var backend: GoBackend
+    private var backend: GoBackend? = null
     private var currentTunnel: WarpTunnel? = null
     private var isConnected = false
+
+    private lateinit var btnConnect: Button
+    private lateinit var tvStatus: TextView
+    private lateinit var spinnerServers: Spinner
 
     private val servers = listOf(
         "Cloudflare WARP - السريع (تلقائي)",
@@ -63,7 +66,7 @@ class MainActivity : AppCompatActivity() {
                     val content = BufferedReader(InputStreamReader(inputStream)).readText()
                     Config.parse(BufferedReader(StringReader(content)))
                     saveCustomConfig(content)
-                    binding.spinnerServers.setSelection(2)
+                    spinnerServers.setSelection(2)
                     Toast.makeText(this, "تم حفظ الملف المخصص بنجاح", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
@@ -74,39 +77,106 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
 
-        backend = GoBackend(this)
-
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, servers)
-        binding.spinnerServers.adapter = adapter
-
-        binding.btnImport.setOnClickListener {
-            filePickerLauncher.launch(arrayOf("*/*"))
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.parseColor("#0F1115"))
+            setPadding(60, 120, 60, 80)
         }
 
-        binding.btnConnect.setOnClickListener {
+        val tvTitle = TextView(this).apply {
+            text = "MyWarp VPN"
+            setTextColor(Color.WHITE)
+            textSize = 28f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        root.addView(tvTitle)
+
+        val tvSub = TextView(this).apply {
+            text = "اتصال مشفّر ومجاني بالكامل"
+            setTextColor(Color.parseColor("#9CA3AF"))
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, 10, 0, 60)
+        }
+        root.addView(tvSub)
+
+        spinnerServers = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, servers)
+            setBackgroundColor(Color.parseColor("#1A1D24"))
+            setPadding(24, 24, 24, 24)
+        }
+        root.addView(spinnerServers, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
+
+        btnConnect = Button(this).apply {
+            text = "اتصال"
+            setTextColor(Color.WHITE)
+            textSize = 24f
+            typeface = Typeface.DEFAULT_BOLD
+            background = createCircleDrawable("#1F242D", "#FF6B00")
+        }
+        root.addView(btnConnect, LinearLayout.LayoutParams(520, 520))
+
+        tvStatus = TextView(this).apply {
+            text = "جاهز للاتصال"
+            setTextColor(Color.parseColor("#9CA3AF"))
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setPadding(0, 50, 0, 0)
+        }
+        root.addView(tvStatus)
+
+        root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
+
+        val btnImport = Button(this).apply {
+            text = "استيراد ملف خارجي (.conf)"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setBackgroundColor(Color.parseColor("#1F242D"))
+            setPadding(30, 35, 30, 35)
+        }
+        root.addView(btnImport, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+
+        setContentView(root)
+
+        btnImport.setOnClickListener { filePickerLauncher.launch(arrayOf("*/*")) }
+        btnConnect.setOnClickListener {
             val intent = VpnService.prepare(this)
-            if (intent != null) {
-                vpnPermissionLauncher.launch(intent)
-            } else {
-                toggleVpn()
-            }
+            if (intent != null) vpnPermissionLauncher.launch(intent) else toggleVpn()
+        }
+    }
+
+    private fun createCircleDrawable(fillHex: String, strokeHex: String): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(fillHex))
+            setStroke(10, Color.parseColor(strokeHex))
         }
     }
 
     private fun toggleVpn() {
-        val selectedIndex = binding.spinnerServers.selectedItemPosition
-        binding.btnConnect.isEnabled = false
-        binding.tvStatus.text = if (isConnected) "جاري قطع الاتصال..." else "جاري تجهيز الخادم والاتصال..."
+        val selectedIndex = spinnerServers.selectedItemPosition
+        btnConnect.isEnabled = false
+        tvStatus.text = if (isConnected) "جاري قطع الاتصال..." else "جاري تجهيز الخادم والاتصال..."
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
+                if (backend == null) backend = GoBackend(applicationContext)
+                val activeBackend = backend!!
                 val tunnel = currentTunnel ?: WarpTunnel("MyWarpTunnel").also { currentTunnel = it }
 
                 if (isConnected) {
-                    backend.setState(tunnel, Tunnel.State.DOWN, null)
+                    activeBackend.setState(tunnel, Tunnel.State.DOWN, null)
                     isConnected = false
                 } else {
                     val configText = when (selectedIndex) {
@@ -115,23 +185,19 @@ class MainActivity : AppCompatActivity() {
                         else -> getCustomConfig() ?: throw Exception("يرجى استيراد ملف .conf أولاً")
                     }
                     val config = Config.parse(BufferedReader(StringReader(configText)))
-                    backend.setState(tunnel, Tunnel.State.UP, config)
+                    activeBackend.setState(tunnel, Tunnel.State.UP, config)
                     isConnected = true
                 }
 
-                withContext(Dispatchers.Main) {
-                    updateConnectionUI(isConnected)
-                }
-            } catch (e: Exception) {
+                withContext(Dispatchers.Main) { updateConnectionUI(isConnected) }
+            } catch (e: Throwable) {
                 withContext(Dispatchers.Main) {
                     isConnected = false
                     updateConnectionUI(false)
-                    Toast.makeText(this@MainActivity, "تعذر الاتصال: ${e.message}", Toast.LENGTH_LONG).show()
+                    tvStatus.text = "خطأ: ${e.localizedMessage ?: e.message}"
                 }
             } finally {
-                withContext(Dispatchers.Main) {
-                    binding.btnConnect.isEnabled = true
-                }
+                withContext(Dispatchers.Main) { btnConnect.isEnabled = true }
             }
         }
     }
@@ -150,20 +216,18 @@ class MainActivity : AppCompatActivity() {
 
             val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             sdf.timeZone = TimeZone.getTimeZone("UTC")
-            val tos = sdf.format(Date())
 
             val payload = JSONObject().apply {
                 put("key", pubKey)
                 put("install_id", "")
                 put("fcm_token", "")
-                put("tos", tos)
+                put("tos", sdf.format(Date()))
                 put("model", "Android")
                 put("serial_number", "")
                 put("locale", "en_US")
             }
 
-            val url = URL("https://cloudflareclient.com")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
+            val conn = (URL("https://cloudflareclient.com").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 setRequestProperty("User-Agent", "okhttp/3.12.1")
@@ -173,8 +237,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             OutputStreamWriter(conn.outputStream).use { it.write(payload.toString()) }
-            val responseText = conn.inputStream.bufferedReader().readText()
-            val json = JSONObject(responseText)
+            val json = JSONObject(conn.inputStream.bufferedReader().readText())
             val configObj = json.getJSONObject("config")
             val interfaceObj = configObj.getJSONObject("interface").getJSONObject("addresses")
             addressV4 = interfaceObj.getString("v4")
@@ -189,48 +252,31 @@ class MainActivity : AppCompatActivity() {
                 .apply()
         }
 
-        return """
-            [Interface]
-            PrivateKey = $privKey
-            Address = $addressV4/32, $addressV6/128
-            DNS = 1.1.1.1, 1.0.0.1
-            MTU = 1280
-
-            [Peer]
-            PublicKey = $peerPubKey
-            AllowedIPs = 0.0.0.0/0, ::/0
-            Endpoint = $endpoint
-        """.trimIndent()
+        return "[Interface]\nPrivateKey = $privKey\nAddress = $addressV4/32, $addressV6/128\nDNS = 1.1.1.1, 1.0.0.1\nMTU = 1280\n\n[Peer]\nPublicKey = $peerPubKey\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = $endpoint"
     }
 
     private fun updateConnectionUI(connected: Boolean) {
         if (connected) {
-            binding.btnConnect.text = "متصل"
-            binding.btnConnect.strokeColor = ColorStateList.valueOf(Color.parseColor("#10B981"))
-            binding.btnConnect.setBackgroundColor(Color.parseColor("#064E3B"))
-            binding.tvStatus.text = "متصل بنجاح ومشفّر"
-            binding.tvStatus.setTextColor(Color.parseColor("#10B981"))
-            binding.spinnerServers.isEnabled = false
+            btnConnect.text = "متصل"
+            btnConnect.background = createCircleDrawable("#064E3B", "#10B981")
+            tvStatus.text = "متصل بنجاح ومشفّر"
+            tvStatus.setTextColor(Color.parseColor("#10B981"))
+            spinnerServers.isEnabled = false
         } else {
-            binding.btnConnect.text = "اتصال"
-            binding.btnConnect.strokeColor = ColorStateList.valueOf(Color.parseColor("#FF6B00"))
-            binding.btnConnect.setBackgroundColor(Color.parseColor("#1F242D"))
-            binding.tvStatus.text = "جاهز للاتصال"
-            binding.tvStatus.setTextColor(Color.parseColor("#9CA3AF"))
-            binding.spinnerServers.isEnabled = true
+            btnConnect.text = "اتصال"
+            btnConnect.background = createCircleDrawable("#1F242D", "#FF6B00")
+            tvStatus.text = "جاهز للاتصال"
+            tvStatus.setTextColor(Color.parseColor("#9CA3AF"))
+            spinnerServers.isEnabled = true
         }
     }
 
     private fun saveCustomConfig(config: String) {
-        getSharedPreferences("warp_prefs", Context.MODE_PRIVATE)
-            .edit()
-            .putString("custom_wg_config", config)
-            .apply()
+        getSharedPreferences("warp_prefs", Context.MODE_PRIVATE).edit().putString("custom_wg_config", config).apply()
     }
 
     private fun getCustomConfig(): String? {
-        return getSharedPreferences("warp_prefs", Context.MODE_PRIVATE)
-            .getString("custom_wg_config", null)
+        return getSharedPreferences("warp_prefs", Context.MODE_PRIVATE).getString("custom_wg_config", null)
     }
 
     inner class WarpTunnel(private val tunnelName: String) : Tunnel {
