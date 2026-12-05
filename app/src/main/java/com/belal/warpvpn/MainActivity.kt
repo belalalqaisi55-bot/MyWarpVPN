@@ -231,6 +231,7 @@ class MainActivity : AppCompatActivity() {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 setRequestProperty("User-Agent", "okhttp/3.12.1")
+                setRequestProperty("CF-Client-Version", "a-6.33-2483")
                 connectTimeout = 15000
                 readTimeout = 15000
                 doOutput = true
