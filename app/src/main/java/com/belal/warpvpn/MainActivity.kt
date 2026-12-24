@@ -205,19 +205,37 @@ class MainActivity : AppCompatActivity() {
             setPadding(30, 24, 30, 24)
         }
 
+        val ipLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
         tvIpInfo = TextView(this).apply {
             text = "🌐 عنوان IP: جارٍ الفحص..."
             setTextColor(Color.parseColor("#E5E7EB"))
             textSize = 13f
-            setPadding(0, 6, 0, 6)
         }
-        statsCard.addView(tvIpInfo)
+        ipLayout.addView(tvIpInfo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+
+        val btnRefreshIp = Button(this).apply {
+            text = "🔄"
+            textSize = 12f
+            setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(Color.parseColor("#34D399"))
+            setPadding(10, 0, 10, 0)
+            setOnClickListener { fetchIpAndPingWithRetry(3) }
+        }
+        ipLayout.addView(btnRefreshIp)
+        statsCard.addView(ipLayout, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
 
         tvPing = TextView(this).apply {
             text = "⚡ سرعة الاستجابة (Ping): -- مـث"
             setTextColor(Color.parseColor("#E5E7EB"))
             textSize = 13f
-            setPadding(0, 6, 0, 6)
+            setPadding(0, 8, 0, 6)
         }
         statsCard.addView(tvPing)
 
@@ -231,31 +249,33 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(statsCard)
 
-        // Bottom Import Button
+        // Bottom Import Button (Fixed Padding and Single-Line Adaptation)
         val btnImport = Button(this).apply {
-            text = "📂 استيراد ملف إعدادات خارجي (.conf)"
+            text = "📂 استيراد ملف إعدادات خارجي (.CONF)"
             setTextColor(Color.parseColor("#D1D5DB"))
-            textSize = 13f
+            textSize = 12f
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 16f
                 setColor(Color.parseColor("#1A202C"))
                 setStroke(2, Color.parseColor("#2D3748"))
             }
-            setPadding(20, 25, 20, 25)
+            setPadding(16, 24, 16, 24)
         }
         val importParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply {
-            topMargin = 30
+            topMargin = 24
         }
         root.addView(btnImport, importParams)
 
         setContentView(root)
 
         // Check initial IP & Ping
-        fetchIpAndPing()
+        fetchIpAndPingWithRetry(3)
 
         btnImport.setOnClickListener { filePickerLauncher.launch(arrayOf("*/*")) }
         btnConnect.setOnClickListener {
@@ -295,11 +315,14 @@ class MainActivity : AppCompatActivity() {
                     val config = Config.parse(BufferedReader(StringReader(configText)))
                     activeBackend.setState(tunnel, Tunnel.State.UP, config)
                     isConnected = true
+                    
+                    // Add 2.5 seconds delay after tunnel establishment before fetching IP & Ping
+                    delay(2500)
                 }
 
                 withContext(Dispatchers.Main) {
                     updateConnectionUI(isConnected)
-                    fetchIpAndPing()
+                    fetchIpAndPingWithRetry(3)
                 }
             } catch (e: Throwable) {
                 withContext(Dispatchers.Main) {
@@ -353,30 +376,64 @@ class MainActivity : AppCompatActivity() {
         tvTimer.text = "00:00:00"
     }
 
-    private fun fetchIpAndPing() {
+    private fun fetchIpAndPingWithRetry(retries: Int) {
         lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val start = System.currentTimeMillis()
-                val conn = (URL("https://ipapi.co/json/").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4000
-                    readTimeout = 4000
-                }
-                val latency = System.currentTimeMillis() - start
-                val response = conn.inputStream.bufferedReader().readText()
-                val json = JSONObject(response)
-                val ip = json.optString("ip", "غير معروف")
-                val country = json.optString("country_name", "غير معروف")
-                val isp = json.optString("org", "غير معروف")
+            var success = false
+            for (attempt in 1..retries) {
+                try {
+                    val start = System.currentTimeMillis()
+                    val conn = (URL("http://ip-api.com/json/").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 4000
+                        readTimeout = 4000
+                    }
+                    val latency = System.currentTimeMillis() - start
+                    val response = conn.inputStream.bufferedReader().readText()
+                    val json = JSONObject(response)
+                    val ip = json.optString("query", "غير معروف")
+                    val country = json.optString("country", "غير معروف")
+                    val isp = json.optString("isp", "غير معروف")
 
-                withContext(Dispatchers.Main) {
-                    tvIpInfo.text = "🌐 عنوان IP: $ip ($country)"
-                    tvPing.text = "⚡ سرعة الاستجابة (Ping): $latency مـث"
-                    tvSpeed.text = "🏢 المزود: $isp"
+                    withContext(Dispatchers.Main) {
+                        tvIpInfo.text = "🌐 عنوان IP: $ip ($country)"
+                        tvPing.text = "⚡ سرعة الاستجابة (Ping): $latency مـث"
+                        tvSpeed.text = "🏢 المزود: $isp"
+                    }
+                    success = true
+                    break
+                } catch (e: Exception) {
+                    if (attempt < retries) {
+                        delay(1500)
+                    }
                 }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    tvIpInfo.text = "🌐 عنوان IP: غير متصل أو فشل الجلب"
-                    tvPing.text = "⚡ سرعة الاستجابة (Ping): -- مـث"
+            }
+
+            if (!success) {
+                // Fallback to Cloudflare trace if ip-api fails
+                try {
+                    val start = System.currentTimeMillis()
+                    val conn = (URL("https://1.1.1.1/cdn-cgi/trace").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 4000
+                        readTimeout = 4000
+                    }
+                    val latency = System.currentTimeMillis() - start
+                    val text = conn.inputStream.bufferedReader().readText()
+                    var ip = "غير معروف"
+                    text.lines().forEach { line ->
+                        if (line.startsWith("ip=")) {
+                            ip = line.substringAfter("ip=")
+                        }
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        tvIpInfo.text = "🌐 عنوان IP: $ip (Cloudflare)"
+                        tvPing.text = "⚡ سرعة الاستجابة (Ping): $latency مـث"
+                        tvSpeed.text = "🏢 المزود: Cloudflare WARP"
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        tvIpInfo.text = "🌐 عنوان IP: يتعذر الجلب (اضغط 🔄)"
+                        tvPing.text = "⚡ سرعة الاستجابة (Ping): -- مـث"
+                    }
                 }
             }
         }
