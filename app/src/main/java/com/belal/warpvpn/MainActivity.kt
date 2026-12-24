@@ -25,6 +25,7 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.io.StringReader
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.*
@@ -249,35 +250,11 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(statsCard)
 
-        // Bottom Import Button (Fixed Padding and Single-Line Adaptation)
-        val btnImport = Button(this).apply {
-            text = "📂 استيراد ملف إعدادات خارجي (.CONF)"
-            setTextColor(Color.parseColor("#D1D5DB"))
-            textSize = 12f
-            isSingleLine = true
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 16f
-                setColor(Color.parseColor("#1A202C"))
-                setStroke(2, Color.parseColor("#2D3748"))
-            }
-            setPadding(16, 24, 16, 24)
-        }
-        val importParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            topMargin = 24
-        }
-        root.addView(btnImport, importParams)
-
         setContentView(root)
 
         // Check initial IP & Ping
         fetchIpAndPingWithRetry(3)
 
-        btnImport.setOnClickListener { filePickerLauncher.launch(arrayOf("*/*")) }
         btnConnect.setOnClickListener {
             val intent = VpnService.prepare(this)
             if (intent != null) vpnPermissionLauncher.launch(intent) else toggleVpn()
@@ -310,12 +287,12 @@ class MainActivity : AppCompatActivity() {
                     val configText = when (selectedIndex) {
                         0 -> getOrGenerateWarpConfig("162.159.192.1:2408")
                         1 -> getOrGenerateWarpConfig("162.159.193.10:2408")
-                        else -> getCustomConfig() ?: throw Exception("يرجى استيراد ملف .conf أولاً")
+                        else -> getCustomConfig() ?: throw Exception("يرجى اختيار ملف مخصص أو استيراده عبر خيار الملفات")
                     }
                     val config = Config.parse(BufferedReader(StringReader(configText)))
                     activeBackend.setState(tunnel, Tunnel.State.UP, config)
                     isConnected = true
-                    
+
                     // Add 2.5 seconds delay after tunnel establishment before fetching IP & Ping
                     delay(2500)
                 }
@@ -439,6 +416,34 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun resolveDohOrFallback(hostname: String): String {
+        // Try DoH via Cloudflare or Google JSON API
+        try {
+            val url = URL("https://cloudflare-dns.com/dns-query?name=$hostname&type=A")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Accept", "application/dns-json")
+                connectTimeout = 4000
+                readTimeout = 4000
+            }
+            val res = conn.inputStream.bufferedReader().readText()
+            val json = JSONObject(res)
+            val answers = json.getJSONArray("Answer")
+            for (i in 0 until answers.length()) {
+                val ans = answers.getJSONObject(i)
+                if (ans.getInt("type") == 1) { // A record
+                    val ip = ans.getString("data")
+                    if (!ip.isNullOrEmpty()) return ip
+                }
+            }
+        } catch (_: Exception) {}
+
+        // Fallback to direct well-known Cloudflare API IPs if DoH fails or is blocked
+        if (hostname == "api.cloudflareclient.com") {
+            return "162.159.192.1"
+        }
+        return hostname
+    }
+
     private fun getOrGenerateWarpConfig(endpoint: String): String {
         val prefs = getSharedPreferences("warp_prefs", Context.MODE_PRIVATE)
         var privKey = prefs.getString("warp_priv_key", null)
@@ -464,11 +469,15 @@ class MainActivity : AppCompatActivity() {
                 put("locale", "en_US")
             }
 
-            val conn = (URL("https://api.cloudflareclient.com/v0a2483/reg").openConnection() as HttpURLConnection).apply {
+            val resolvedHost = resolveDohOrFallback("api.cloudflareclient.com")
+            val targetUrl = "https://$resolvedHost/v0a2483/reg"
+            val conn = (URL(targetUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 setRequestProperty("User-Agent", "okhttp/3.12.1")
                 setRequestProperty("CF-Client-Version", "a-6.33-2483")
+                // If using direct IP for SNI/Host bypass
+                setRequestProperty("Host", "api.cloudflareclient.com")
                 connectTimeout = 15000
                 readTimeout = 15000
                 doOutput = true
