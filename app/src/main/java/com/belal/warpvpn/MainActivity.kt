@@ -7,7 +7,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -16,9 +18,7 @@ import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import com.wireguard.crypto.KeyPair
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -27,9 +27,7 @@ import java.io.StringReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import java.util.*
 
 class MainActivity : AppCompatActivity() {
 
@@ -40,11 +38,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnConnect: Button
     private lateinit var tvStatus: TextView
     private lateinit var spinnerServers: Spinner
+    private lateinit var tvTimer: TextView
+    private lateinit var tvIpInfo: TextView
+    private lateinit var tvPing: TextView
+    private lateinit var tvSpeed: TextView
+
+    private var timerJob: Job? = null
+    private var startTime: Long = 0L
 
     private val servers = listOf(
-        "Cloudflare WARP - السريع (تلقائي)",
-        "Cloudflare WARP - سيرفر 2 (تجاوز الحجب)",
-        "ملف إعدادات مخصص (.conf)"
+        "🌍 Cloudflare WARP - السريع (تلقائي)",
+        "⚡ Cloudflare WARP - سيرفر بديل (تجاوز الحجب)",
+        "📁 استيراد ملف إعدادات مخصص (.conf)"
     )
 
     private val vpnPermissionLauncher = registerForActivityResult(
@@ -53,7 +58,7 @@ class MainActivity : AppCompatActivity() {
         if (result.resultCode == Activity.RESULT_OK) {
             toggleVpn()
         } else {
-            Toast.makeText(this, "يجب منح إذن الـ VPN للاتصال", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "يجب منح إذن الاتصال الآمن للبدء", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -67,7 +72,7 @@ class MainActivity : AppCompatActivity() {
                     Config.parse(BufferedReader(StringReader(content)))
                     saveCustomConfig(content)
                     spinnerServers.setSelection(2)
-                    Toast.makeText(this, "تم حفظ الملف المخصص بنجاح", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "تم استيراد الملف المخصص بنجاح!", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 Toast.makeText(this, "ملف غير صالح: ${e.message}", Toast.LENGTH_LONG).show()
@@ -78,76 +83,179 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Professional Dark UI Layout built programmatically
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setBackgroundColor(Color.parseColor("#0F1115"))
-            setPadding(60, 120, 60, 80)
+            setBackgroundColor(Color.parseColor("#0B0E14"))
+            setPadding(48, 80, 48, 60)
+        }
+
+        // Top Bar: Title & Pro Badge
+        val topLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
 
         val tvTitle = TextView(this).apply {
             text = "MyWarp VPN"
             setTextColor(Color.WHITE)
-            textSize = 28f
+            textSize = 26f
             typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
         }
-        root.addView(tvTitle)
+        topLayout.addView(tvTitle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
+        val tvBadge = TextView(this).apply {
+            text = " PRO 🚀 "
+            setTextColor(Color.parseColor("#FF6B00"))
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(Color.parseColor("#1F1A17"))
+                setStroke(2, Color.parseColor("#FF6B00"))
+            }
+            setPadding(20, 10, 20, 10)
+        }
+        topLayout.addView(tvBadge)
+        root.addView(topLayout)
+
+        // Subtitle
         val tvSub = TextView(this).apply {
-            text = "اتصال مشفّر ومجاني بالكامل"
-            setTextColor(Color.parseColor("#9CA3AF"))
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setPadding(0, 10, 0, 60)
+            text = "درع حماية فائق السرعة ومشفر بالكامل"
+            setTextColor(Color.parseColor("#6B7280"))
+            textSize = 13f
+            setPadding(0, 8, 0, 30)
         }
         root.addView(tvSub)
 
+        // Server Selector Spinner Card
+        val spinnerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f
+                setColor(Color.parseColor("#151921"))
+                setStroke(2, Color.parseColor("#222834"))
+            }
+            setPadding(24, 16, 24, 16)
+        }
+
         spinnerServers = Spinner(this).apply {
             adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, servers)
-            setBackgroundColor(Color.parseColor("#1A1D24"))
-            setPadding(24, 24, 24, 24)
+            background = null
         }
-        root.addView(spinnerServers, LinearLayout.LayoutParams(
+        spinnerCard.addView(spinnerServers, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
+        root.addView(spinnerCard)
 
-        root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
+        root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 0.5f))
+
+        // Big Connect Button (Centered)
+        val btnContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
 
         btnConnect = Button(this).apply {
             text = "اتصال"
             setTextColor(Color.WHITE)
-            textSize = 24f
+            textSize = 26f
             typeface = Typeface.DEFAULT_BOLD
-            background = createCircleDrawable("#1F242D", "#FF6B00")
+            background = createCircleDrawable("#1A202C", "#FF6B00")
         }
-        root.addView(btnConnect, LinearLayout.LayoutParams(520, 520))
+        btnContainer.addView(btnConnect, LinearLayout.LayoutParams(480, 480))
+        root.addView(btnContainer)
 
+        // Status Text
         tvStatus = TextView(this).apply {
-            text = "جاهز للاتصال"
+            text = "جاهز للاتصال الآمن"
             setTextColor(Color.parseColor("#9CA3AF"))
-            textSize = 16f
+            textSize = 15f
             gravity = Gravity.CENTER
-            setPadding(0, 50, 0, 0)
+            setPadding(0, 30, 0, 10)
         }
         root.addView(tvStatus)
 
-        root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
-
-        val btnImport = Button(this).apply {
-            text = "استيراد ملف خارجي (.conf)"
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            setBackgroundColor(Color.parseColor("#1F242D"))
-            setPadding(30, 35, 30, 35)
+        // Connection Timer
+        tvTimer = TextView(this).apply {
+            text = "00:00:00"
+            setTextColor(Color.parseColor("#34D399"))
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(0, 0, 0, 20)
         }
-        root.addView(btnImport, LinearLayout.LayoutParams(
+        root.addView(tvTimer)
+
+        root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 0.5f))
+
+        // Professional Stats Grid (IP, Ping, Speed)
+        val statsCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f
+                setColor(Color.parseColor("#151921"))
+                setStroke(2, Color.parseColor("#222834"))
+            }
+            setPadding(30, 24, 30, 24)
+        }
+
+        tvIpInfo = TextView(this).apply {
+            text = "🌐 عنوان IP: جارٍ الفحص..."
+            setTextColor(Color.parseColor("#E5E7EB"))
+            textSize = 13f
+            setPadding(0, 6, 0, 6)
+        }
+        statsCard.addView(tvIpInfo)
+
+        tvPing = TextView(this).apply {
+            text = "⚡ سرعة الاستجابة (Ping): -- مـث"
+            setTextColor(Color.parseColor("#E5E7EB"))
+            textSize = 13f
+            setPadding(0, 6, 0, 6)
+        }
+        statsCard.addView(tvPing)
+
+        tvSpeed = TextView(this).apply {
+            text = "📊 حالة الأمان: محمي بـ WireGuard 16KB"
+            setTextColor(Color.parseColor("#E5E7EB"))
+            textSize = 13f
+            setPadding(0, 6, 0, 6)
+        }
+        statsCard.addView(tvSpeed)
+
+        root.addView(statsCard)
+
+        // Bottom Import Button
+        val btnImport = Button(this).apply {
+            text = "📂 استيراد ملف إعدادات خارجي (.conf)"
+            setTextColor(Color.parseColor("#D1D5DB"))
+            textSize = 13f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 16f
+                setColor(Color.parseColor("#1A202C"))
+                setStroke(2, Color.parseColor("#2D3748"))
+            }
+            setPadding(20, 25, 20, 25)
+        }
+        val importParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        ).apply {
+            topMargin = 30
+        }
+        root.addView(btnImport, importParams)
 
         setContentView(root)
+
+        // Check initial IP & Ping
+        fetchIpAndPing()
 
         btnImport.setOnClickListener { filePickerLauncher.launch(arrayOf("*/*")) }
         btnConnect.setOnClickListener {
@@ -160,14 +268,14 @@ class MainActivity : AppCompatActivity() {
         return GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.parseColor(fillHex))
-            setStroke(10, Color.parseColor(strokeHex))
+            setStroke(12, Color.parseColor(strokeHex))
         }
     }
 
     private fun toggleVpn() {
         val selectedIndex = spinnerServers.selectedItemPosition
         btnConnect.isEnabled = false
-        tvStatus.text = if (isConnected) "جاري قطع الاتصال..." else "جاري تجهيز الخادم والاتصال..."
+        tvStatus.text = if (isConnected) "جاري قطع الاتصال..." else "جاري إنشاء نفق الاتصال المشفر..."
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -189,15 +297,87 @@ class MainActivity : AppCompatActivity() {
                     isConnected = true
                 }
 
-                withContext(Dispatchers.Main) { updateConnectionUI(isConnected) }
+                withContext(Dispatchers.Main) {
+                    updateConnectionUI(isConnected)
+                    fetchIpAndPing()
+                }
             } catch (e: Throwable) {
                 withContext(Dispatchers.Main) {
                     isConnected = false
                     updateConnectionUI(false)
-                    tvStatus.text = "خطأ: ${e.localizedMessage ?: e.message}"
+                    tvStatus.text = "خطأ في الاتصال: ${e.localizedMessage ?: e.message}"
                 }
             } finally {
                 withContext(Dispatchers.Main) { btnConnect.isEnabled = true }
+            }
+        }
+    }
+
+    private fun updateConnectionUI(connected: Boolean) {
+        if (connected) {
+            btnConnect.text = "متصل"
+            btnConnect.background = createCircleDrawable("#064E3B", "#10B981")
+            tvStatus.text = "متصل بأمان تام (مشفر)"
+            tvStatus.setTextColor(Color.parseColor("#10B981"))
+            spinnerServers.isEnabled = false
+            tvTimer.visibility = View.VISIBLE
+            startTimer()
+        } else {
+            btnConnect.text = "اتصال"
+            btnConnect.background = createCircleDrawable("#1A202C", "#FF6B00")
+            tvStatus.text = "جاهز للاتصال الآمن"
+            tvStatus.setTextColor(Color.parseColor("#9CA3AF"))
+            spinnerServers.isEnabled = true
+            tvTimer.visibility = View.GONE
+            stopTimer()
+        }
+    }
+
+    private fun startTimer() {
+        startTime = SystemClock.elapsedRealtime()
+        timerJob?.cancel()
+        timerJob = lifecycleScope.launch(Dispatchers.Main) {
+            while (true) {
+                val elapsed = SystemClock.elapsedRealtime() - startTime
+                val seconds = (elapsed / 1000) % 60
+                val minutes = (elapsed / (1000 * 60)) % 60
+                val hours = (elapsed / (1000 * 60 * 60))
+                tvTimer.text = String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+                delay(1000)
+            }
+        }
+    }
+
+    private fun stopTimer() {
+        timerJob?.cancel()
+        tvTimer.text = "00:00:00"
+    }
+
+    private fun fetchIpAndPing() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val start = System.currentTimeMillis()
+                val conn = (URL("https://ipapi.co/json/").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 4000
+                    readTimeout = 4000
+                }
+                val latency = System.currentTimeMillis() - start
+                val response = conn.inputStream.bufferedReader().readText()
+                val json = JSONObject(response)
+                val ip = json.optString("ip", "غير معروف")
+                val country = json.optString("country_name", "غير معروف")
+                val isp = json.optString("org", "غير معروف")
+
+                withContext(Dispatchers.Main) {
+                    tvIpInfo.text = "🌐 عنوان IP: $ip ($country)"
+                    tvPing.text = "⚡ سرعة الاستجابة (Ping): $latency مـث"
+                    tvSpeed.text = "🏢 المزود: $isp"
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    tvIpInfo.text = "🌐 عنوان IP: غير متصل أو فشل الجلب"
+                    tvPing.text = "⚡ سرعة الاستجابة (Ping): -- مـث"
+                }
             }
         }
     }
@@ -254,22 +434,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         return "[Interface]\nPrivateKey = $privKey\nAddress = $addressV4/32, $addressV6/128\nDNS = 1.1.1.1, 1.0.0.1\nMTU = 1280\n\n[Peer]\nPublicKey = $peerPubKey\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = $endpoint"
-    }
-
-    private fun updateConnectionUI(connected: Boolean) {
-        if (connected) {
-            btnConnect.text = "متصل"
-            btnConnect.background = createCircleDrawable("#064E3B", "#10B981")
-            tvStatus.text = "متصل بنجاح ومشفّر"
-            tvStatus.setTextColor(Color.parseColor("#10B981"))
-            spinnerServers.isEnabled = false
-        } else {
-            btnConnect.text = "اتصال"
-            btnConnect.background = createCircleDrawable("#1F242D", "#FF6B00")
-            tvStatus.text = "جاهز للاتصال"
-            tvStatus.setTextColor(Color.parseColor("#9CA3AF"))
-            spinnerServers.isEnabled = true
-        }
     }
 
     private fun saveCustomConfig(config: String) {

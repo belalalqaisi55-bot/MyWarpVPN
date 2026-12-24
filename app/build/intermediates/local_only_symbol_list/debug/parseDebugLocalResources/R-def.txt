@@ -1,0 +1,11 @@
+R_DEF: Internal format may change without notice
+local
+id btnConnect
+id btnImport
+id cardServer
+id spinnerServers
+id tvStatus
+id tvSubtitle
+id tvTitle
+layout activity_main
+style Theme.MyWarpVPN
