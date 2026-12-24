@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
@@ -44,12 +45,13 @@ class MainActivity : AppCompatActivity() {
     private var timerJob: Job? = null
     private var startTime: Long = 0L
 
-    private val servers = listOf(
+    private val servers = mutableListOf(
+        "📁 الملف المحفوظ (جاهز للاتصال)",
         "🌍 Cloudflare WARP - سيرفر 1 (162.159.192.1)",
         "⚡ Cloudflare WARP - سيرفر 2 (162.159.193.1)",
         "🚀 Cloudflare WARP - سيرفر 3 (188.114.96.1)",
         "🔥 Cloudflare WARP - سيرفر 4 (188.114.97.1)",
-        "📁 استيراد ملف إعدادات مخصص (.conf)"
+        "➕ استيراد ملف إعدادات جديد (.conf)"
     )
 
     private val vpnPermissionLauncher = registerForActivityResult(
@@ -71,8 +73,8 @@ class MainActivity : AppCompatActivity() {
                     val content = BufferedReader(InputStreamReader(inputStream)).readText()
                     Config.parse(BufferedReader(StringReader(content)))
                     saveCustomConfig(content)
-                    spinnerServers.setSelection(4)
-                    Toast.makeText(this, "تم استيراد الملف المخصص بنجاح!", Toast.LENGTH_SHORT).show()
+                    spinnerServers.setSelection(0)
+                    Toast.makeText(this, "تم استيراد وحفظ الملف بنجاح!", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 Toast.makeText(this, "ملف غير صالح: ${e.message}", Toast.LENGTH_LONG).show()
@@ -82,13 +84,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
 
         try {
             // Professional Dark UI Layout built programmatically
             val root = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.parseColor("#0B0E14"))
-                setPadding(48, 60, 48, 40)
+                setBackgroundColor(Color.parseColor("#0D1117"))
+                setPadding(40, 50, 40, 30)
             }
 
             // Top Bar: Title & Pro Badge
@@ -107,26 +110,26 @@ class MainActivity : AppCompatActivity() {
 
             val tvBadge = TextView(this).apply {
                 text = " PRO 🚀 "
-                setTextColor(Color.parseColor("#FF6B00"))
+                setTextColor(Color.parseColor("#F6821F"))
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 16f
                     setColor(Color.parseColor("#1F1A17"))
-                    setStroke(2, Color.parseColor("#FF6B00"))
+                    setStroke(2, Color.parseColor("#F6821F"))
                 }
-                setPadding(20, 10, 20, 10)
+                setPadding(20, 8, 20, 8)
             }
             topLayout.addView(tvBadge)
             root.addView(topLayout)
 
             // Subtitle
             val tvSub = TextView(this).apply {
-                text = "اتصال ذاتي مشفر بدون تسجيل مسبق"
-                setTextColor(Color.parseColor("#6B7280"))
+                text = "درع حماية متطور بهوية بصرية أصلية"
+                setTextColor(Color.parseColor("#8B949E"))
                 textSize = 12f
-                setPadding(0, 6, 0, 20)
+                setPadding(0, 4, 0, 16)
             }
             root.addView(tvSub)
 
@@ -135,11 +138,11 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 24f
-                    setColor(Color.parseColor("#151921"))
-                    setStroke(2, Color.parseColor("#222834"))
+                    cornerRadius = 20f
+                    setColor(Color.parseColor("#161B22"))
+                    setStroke(2, Color.parseColor("#30363D"))
                 }
-                setPadding(24, 12, 24, 12)
+                setPadding(20, 10, 20, 10)
             }
 
             spinnerServers = Spinner(this).apply {
@@ -152,7 +155,7 @@ class MainActivity : AppCompatActivity() {
             ))
             root.addView(spinnerCard)
 
-            root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 0.3f))
+            root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 0.2f))
 
             // Big Connect Button (Centered)
             val btnContainer = LinearLayout(this).apply {
@@ -165,18 +168,18 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(Color.WHITE)
                 textSize = 24f
                 typeface = Typeface.DEFAULT_BOLD
-                background = createCircleDrawable("#1A202C", "#FF6B00")
+                background = createCircleDrawable("#161B22", "#F6821F")
             }
-            btnContainer.addView(btnConnect, LinearLayout.LayoutParams(420, 420))
+            btnContainer.addView(btnConnect, LinearLayout.LayoutParams(400, 400))
             root.addView(btnContainer)
 
             // Status Text
             tvStatus = TextView(this).apply {
                 text = "جاهز للاتصال الآمن"
-                setTextColor(Color.parseColor("#9CA3AF"))
+                setTextColor(Color.parseColor("#8B949E"))
                 textSize = 14f
                 gravity = Gravity.CENTER
-                setPadding(0, 20, 0, 8)
+                setPadding(0, 16, 0, 6)
             }
             root.addView(tvStatus)
 
@@ -188,11 +191,11 @@ class MainActivity : AppCompatActivity() {
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 visibility = View.GONE
-                setPadding(0, 0, 0, 15)
+                setPadding(0, 0, 0, 10)
             }
             root.addView(tvTimer)
 
-            root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 0.3f))
+            root.addView(Space(this), LinearLayout.LayoutParams(1, 0, 0.2f))
 
             // Professional Stats Grid (IP, Ping, Speed)
             val statsCard = LinearLayout(this).apply {
@@ -200,10 +203,10 @@ class MainActivity : AppCompatActivity() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 20f
-                    setColor(Color.parseColor("#151921"))
-                    setStroke(2, Color.parseColor("#222834"))
+                    setColor(Color.parseColor("#161B22"))
+                    setStroke(2, Color.parseColor("#30363D"))
                 }
-                setPadding(24, 16, 24, 16)
+                setPadding(24, 14, 24, 14)
             }
 
             val ipLayout = LinearLayout(this).apply {
@@ -213,7 +216,7 @@ class MainActivity : AppCompatActivity() {
 
             tvIpInfo = TextView(this).apply {
                 text = "🌐 عنوان IP: جارٍ الفحص..."
-                setTextColor(Color.parseColor("#E5E7EB"))
+                setTextColor(Color.parseColor("#C9D1D9"))
                 textSize = 12f
             }
             ipLayout.addView(tvIpInfo, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -234,15 +237,15 @@ class MainActivity : AppCompatActivity() {
 
             tvPing = TextView(this).apply {
                 text = "⚡ سرعة الاستجابة (Ping): -- مـث"
-                setTextColor(Color.parseColor("#E5E7EB"))
+                setTextColor(Color.parseColor("#C9D1D9"))
                 textSize = 12f
                 setPadding(0, 6, 0, 4)
             }
             statsCard.addView(tvPing)
 
             tvSpeed = TextView(this).apply {
-                text = "📊 حالة الأمان: محمي بـ WireGuard الذاتي"
-                setTextColor(Color.parseColor("#E5E7EB"))
+                text = "📊 حالة الأمان: حماية نشطة وذكية"
+                setTextColor(Color.parseColor("#C9D1D9"))
                 textSize = 12f
                 setPadding(0, 4, 0, 4)
             }
@@ -257,7 +260,7 @@ class MainActivity : AppCompatActivity() {
 
             spinnerServers.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>, view: View?, position: Int, id: Long) {
-                    if (position == 4) {
+                    if (position == 5) {
                         filePickerLauncher.launch(arrayOf("*/*"))
                     }
                 }
@@ -277,14 +280,14 @@ class MainActivity : AppCompatActivity() {
         return GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(Color.parseColor(fillHex))
-            setStroke(12, Color.parseColor(strokeHex))
+            setStroke(10, Color.parseColor(strokeHex))
         }
     }
 
     private fun toggleVpn() {
         val selectedIndex = spinnerServers.selectedItemPosition
         btnConnect.isEnabled = false
-        tvStatus.text = if (isConnected) "جاري قطع الاتصال..." else "جاري تفعيل نفق الحماية الذاتي..."
+        tvStatus.text = if (isConnected) "جاري قطع الاتصال..." else "جاري تفعيل نفق الحماية المشفر..."
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -296,18 +299,13 @@ class MainActivity : AppCompatActivity() {
                     activeBackend.setState(tunnel, Tunnel.State.DOWN, null)
                     isConnected = false
                 } else {
-                    val endpoint = when (selectedIndex) {
-                        0 -> "162.159.192.1:2408"
-                        1 -> "162.159.193.1:2408"
-                        2 -> "188.114.96.1:2408"
-                        3 -> "188.114.97.1:2408"
-                        else -> "162.159.192.1:2408"
-                    }
-
-                    val configText = if (selectedIndex == 4) {
-                        getCustomConfig() ?: throw Exception("يرجى اختيار ملف .conf صالح للاستيراد")
-                    } else {
-                        getOrGenerateSelfContainedWarpConfig(endpoint)
+                    val configText = when (selectedIndex) {
+                        0 -> getCustomConfig() ?: getOrGenerateSelfContainedWarpConfig("162.159.192.1:2408")
+                        1 -> getOrGenerateSelfContainedWarpConfig("162.159.192.1:2408")
+                        2 -> getOrGenerateSelfContainedWarpConfig("162.159.193.1:2408")
+                        3 -> getOrGenerateSelfContainedWarpConfig("188.114.96.1:2408")
+                        4 -> getOrGenerateSelfContainedWarpConfig("188.114.97.1:2408")
+                        else -> getCustomConfig() ?: getOrGenerateSelfContainedWarpConfig("162.159.192.1:2408")
                     }
 
                     val config = Config.parse(BufferedReader(StringReader(configText)))
@@ -336,17 +334,17 @@ class MainActivity : AppCompatActivity() {
     private fun updateConnectionUI(connected: Boolean) {
         if (connected) {
             btnConnect.text = "متصل"
-            btnConnect.background = createCircleDrawable("#064E3B", "#10B981")
-            tvStatus.text = "متصل بأمان تام (مشفر ذاتياً)"
-            tvStatus.setTextColor(Color.parseColor("#10B981"))
+            btnConnect.background = createCircleDrawable("#04261B", "#34D399")
+            tvStatus.text = "متصل بأمان تام (مشفر)"
+            tvStatus.setTextColor(Color.parseColor("#34D399"))
             spinnerServers.isEnabled = false
             tvTimer.visibility = View.VISIBLE
             startTimer()
         } else {
             btnConnect.text = "اتصال"
-            btnConnect.background = createCircleDrawable("#1A202C", "#FF6B00")
+            btnConnect.background = createCircleDrawable("#161B22", "#F6821F")
             tvStatus.text = "جاهز للاتصال الآمن"
-            tvStatus.setTextColor(Color.parseColor("#9CA3AF"))
+            tvStatus.setTextColor(Color.parseColor("#8B949E"))
             spinnerServers.isEnabled = true
             tvTimer.visibility = View.GONE
             stopTimer()
